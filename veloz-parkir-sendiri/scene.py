@@ -736,3 +736,5 @@ _json.dump(meta,open(OUT+'/shots.json','w'),ensure_ascii=False,indent=1)
 print('DONE',len(meta),'stills')
 
 # rerun: contact sheet robust
+
+# rerun2 diagnostik

@@ -38,3 +38,19 @@ if isinstance(meta,dict) or not meta:
 half=(len(meta)+1)//2
 sheet(meta[:half],os.path.join(OUT,'contact-still-1.jpg'))
 sheet(meta[half:],os.path.join(OUT,'contact-still-2.jpg'))
+
+# commit hasil balik ke repo agar bisa diambil tanpa token artifact
+try:
+    import subprocess, shutil
+    dest=os.path.join(HERE,'out-github-result')
+    if os.path.isdir(dest): shutil.rmtree(dest)
+    shutil.copytree(OUT,dest)
+    root=subprocess.check_output(['git','rev-parse','--show-toplevel'],text=True).strip()
+    subprocess.run(['git','config','user.email','render@qennan.local'],cwd=root)
+    subprocess.run(['git','config','user.name','render-bot'],cwd=root)
+    subprocess.run(['git','add','veloz-parkir-sendiri/out-github-result'],cwd=root,check=True)
+    subprocess.run(['git','commit','-m','Hasil render still Veloz Parkir Sendiri'],cwd=root)
+    r=subprocess.run(['git','push'],cwd=root,capture_output=True,text=True)
+    print('GIT PUSH',r.returncode,r.stdout[-500:],r.stderr[-500:])
+except Exception as e:
+    print('commit hasil gagal',e)

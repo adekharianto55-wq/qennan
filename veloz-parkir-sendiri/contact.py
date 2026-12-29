@@ -1,8 +1,14 @@
-import json, os
+import json, os, glob
 from PIL import Image, ImageDraw, ImageFont
 HERE=os.path.dirname(os.path.abspath(__file__))
-OUT=os.environ.get('OUT_DIR',os.path.join(HERE,'out'))
-meta=json.load(open(os.path.join(OUT,'shots.json')))
+cands=[os.environ.get('OUT_DIR'),os.path.join(HERE,'out'),os.path.join(os.getcwd(),'out'),'out']
+OUT=next((c for c in cands if c and glob.glob(os.path.join(c,'stills','*.png'))),os.path.join(HERE,'out'))
+print('OUT',OUT,sorted(glob.glob(os.path.join(OUT,'stills','*.png'))))
+meta_path=os.path.join(OUT,'shots.json')
+if os.path.exists(meta_path):
+    meta=json.load(open(meta_path))
+else:
+    meta=[{'shot':int(os.path.basename(p)[4:6]),'pose':'','caption':''} for p in sorted(glob.glob(os.path.join(OUT,'stills','shot*.png')))]
 def font(s,bold=False):
     p='/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf' if bold else '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'
     return ImageFont.truetype(p,s) if os.path.exists(p) else ImageFont.load_default()
@@ -12,10 +18,10 @@ def sheet(items,path,cols=6):
     img=Image.new('RGB',(cols*tw,rows*(th+labelh)),(18,24,38)); d=ImageDraw.Draw(img)
     for i,m in enumerate(items):
         x=(i%cols)*tw; y=(i//cols)*(th+labelh)
-        img.paste(Image.open(f"{OUT}/stills/shot{m['shot']:02d}.png").resize((tw,th)),(x,y))
+        img.paste(Image.open(f"{OUT}/stills/shot{m['shot']:02d}.png").convert('RGB').resize((tw,th)),(x,y))
         d.rectangle([x,y+th,x+tw,y+th+labelh],fill=(18,24,38))
-        d.text((x+8,y+th+6),f"{m['shot']:02d} {m['pose']}",font=font(15,True),fill=(255,214,64))
-        cap=m['caption']; lines=[]; cur=''
+        d.text((x+8,y+th+6),f"{m['shot']:02d} {m.get('pose','')}",font=font(15,True),fill=(255,214,64))
+        cap=m.get('caption',''); lines=[]; cur=''
         for w in cap.split():
             if d.textlength(cur+' '+w,font=font(14))>tw-16: lines.append(cur); cur=w
             else: cur=(cur+' '+w).strip()

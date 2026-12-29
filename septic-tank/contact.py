@@ -34,9 +34,7 @@ try:
         im.thumbnail((810,1200))
         buf=io.BytesIO(); im.save(buf,'JPEG',quality=62)
         b=base64.b64encode(buf.getvalue()).decode()
-        print(f'::notice title=SEPTIC{idx}BEGIN::{len(b)}')
-        for j in range(0,len(b),28000):
-            print(f'::notice title=SEPTIC{idx}-{j//28000:03d}::{b[j:j+28000]}')
-        print(f'::notice title=SEPTIC{idx}END::done')
+        for j in range(0,len(b),60000):
+            print(f'::notice title=SEPTIC{idx}-{j//60000:03d}::{b[j:j+60000]}')
 except Exception as e:
     print('emisi gagal',e)

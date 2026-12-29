@@ -957,3 +957,5 @@ print('DONE',len(meta),'stills')
 # emisi contact sheet via annotation
 
 # chunk annotation besar
+
+# chunk 60k tanpa begin end

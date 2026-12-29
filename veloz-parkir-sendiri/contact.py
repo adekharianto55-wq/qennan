@@ -28,7 +28,7 @@ def sheet(items,path,cols=6):
         lines.append(cur)
         for j,l in enumerate(lines[:3]): d.text((x+8,y+th+30+j*18),l,font=font(14),fill=(255,255,255))
     img.save(path,quality=88); print(path,img.size)
-if not meta:
+if isinstance(meta,dict) or not meta:
     os.makedirs(OUT,exist_ok=True)
     img=Image.new('RGB',(540,960),(40,10,10)); d=ImageDraw.Draw(img)
     d.text((20,20),'TIDAK ADA STILL: render Blender gagal diam-diam',font=font(20,True),fill=(255,255,255))

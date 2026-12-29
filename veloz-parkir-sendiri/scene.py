@@ -19,3 +19,5 @@ except Exception:
         img.resize((540,960)).save(os.path.join(OUT,'stills','shot01.png'))
     except Exception as e:
         print('diag fail',e)
+
+# rerun3

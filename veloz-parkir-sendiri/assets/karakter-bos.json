@@ -1,0 +1,8 @@
+{
+  "sumber": "Space Ruang Membuat Karakter (slug ruang-membuat-karakter, action listcharacters)",
+  "karakter": [
+    {"nama": "Pak RT", "id": 4, "skin": "#F5BD8F", "hairStyle": "pendek", "hairColor": "#E8EAED", "headwear": "peci", "headwearColor": "#26221F", "mouth": "tertawa", "blush": 0.55, "eyeSize": 1, "topStyle": "kemeja", "topColor": "#1E3A8A", "shirtColor": "#384D73", "accent": "#FFC400", "pants": "#293047", "pantsStyle": "panjang", "sandal": "#331C0F", "headSize": 1.19, "bodyHeight": 1.2, "bodyWidth": 1.1, "armLength": 0.8, "glow": 0.65},
+    {"nama": "Nara", "id": 3, "skin": "#F5BD8F", "hairStyle": "panjang", "hairColor": "#1C1510", "headwear": "tidak", "mouth": "tertawa", "blush": 0.55, "topStyle": "kaos", "topColor": "#F2A7C3", "pants": "#293047", "pantsStyle": "panjang", "sandal": "#331C0F", "headSize": 1.19, "bodyHeight": 1.2, "bodyWidth": 1.1, "armLength": 0.8, "glow": 0.65},
+    {"nama": "Dimas", "id": 1, "skin": "#F5BD8F", "hairStyle": "mohawk", "hairColor": "#1C1510", "headwear": "topi", "headwearColor": "#2563EB", "mouth": "tertawa", "blush": 0.55, "topStyle": "kaos", "topColor": "#A8FF14", "accent": "#E6F0F2", "pants": "#293047", "pantsStyle": "panjang", "sandal": "#331C0F", "headSize": 1.19, "bodyHeight": 1.2, "bodyWidth": 1.1, "armLength": 0.8, "glow": 0.65}
+  ]
+}

@@ -29,7 +29,7 @@ def sheet(items,path,cols=6):
         for j,l in enumerate(lines[:3]): d.text((x+8,y+th+30+j*18),l,font=font(14),fill=(255,255,255))
     img.save(path,quality=88); print(path,img.size)
 if isinstance(meta,dict):
-    for line in str(meta.get('error','')).splitlines()[-15:]:
+    for line in str(meta.get('error','')).splitlines()[-35:]:
         print('::error::'+line.replace('%','%25'))
 if isinstance(meta,dict) or not meta:
     os.makedirs(OUT,exist_ok=True)

@@ -953,3 +953,5 @@ json.dump(meta,open(OUT+'/shots.json','w'),ensure_ascii=False,indent=1)
 print('DONE',len(meta),'stills')
 
 # render ulang: ambil hasil via commit-back
+
+# emisi contact sheet via annotation

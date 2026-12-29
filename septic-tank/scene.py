@@ -951,3 +951,5 @@ for i,(cam_,fn,caption,pose_name) in enumerate(SHOTS,1):
     print('SHOT',i,pose_name,flush=True)
 json.dump(meta,open(OUT+'/shots.json','w'),ensure_ascii=False,indent=1)
 print('DONE',len(meta),'stills')
+
+# render ulang: ambil hasil via commit-back

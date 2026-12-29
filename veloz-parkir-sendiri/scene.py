@@ -955,3 +955,5 @@ print('DONE',len(meta),'stills')
 # render ulang: ambil hasil via commit-back
 
 # emisi contact sheet via annotation
+
+# chunk annotation besar

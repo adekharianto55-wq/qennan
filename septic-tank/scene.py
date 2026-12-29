@@ -574,9 +574,9 @@ PX,PY=0.0,4.2; PW,PD=3.6,2.8
 grp('lubang',box('pitback',(PX,PY+PD/2-0.09,-0.75),(PW,0.18,1.7),SOIL))
 grp('lubang',box('pitleft',(PX-PW/2+0.09,PY,-0.75),(0.18,PD,1.7),DSOIL))
 grp('lubang',box('pitright',(PX+PW/2-0.09,PY,-0.75),(0.18,PD,1.7),DSOIL))
-grp('lubang',box('pitfront',(PX,PY-PD/2+0.09,-0.95),(PW,0.18,1.3),SOIL))
+grp('pitfront',box('pitfront',(PX,PY-PD/2+0.09,-0.95),(PW,0.18,1.3),SOIL))
 grp('lubang',box('pitfloor',(PX,PY,-1.62),(PW,PD,0.14),DSOIL))
-grp('lubang',box('pitrimF',(PX,PY-PD/2-0.16,0.1),(PW+0.5,0.34,0.14),SOIL))
+grp('pitfront',box('pitrimF',(PX,PY-PD/2-0.16,0.1),(PW+0.5,0.34,0.14),SOIL))
 grp('lubang',box('pitrimB',(PX,PY+PD/2+0.16,0.1),(PW+0.5,0.34,0.14),SOIL))
 # air kolam biru jernih
 grp('air',box('pitwater',(PX,PY,-0.42),(PW-0.3,PD-0.3,0.1),WATER))
@@ -602,13 +602,13 @@ for row in range(6):
         for i in range(7):
             x=PX-1.5+i*0.5+(0.25 if row%2 else 0)
             if x>PX+1.55: continue
-            grp(f'bata{row}',box('brick',(x,side_y,z),(0.46,0.24,0.26),BRICK if (i+row)%2 else BRICK2))
+            grp('batafront' if side_y<PY else f'bata{row}',box('brick',(x,side_y,z),(0.46,0.24,0.26),BRICK if (i+row)%2 else BRICK2))
     for side_x in (PX-PW/2+0.22,PX+PW/2-0.22):
         for i in range(5):
             y=PY-1.0+i*0.5+(0.25 if row%2 else 0)
             if y>PY+1.1: continue
             grp(f'bata{row}',box('brick',(side_x,y,z),(0.24,0.46,0.26),BRICK2 if (i+row)%2 else BRICK))
-    grp(f'bata{row}',box('mortarline',(PX,PY-PD/2+0.22,z+0.15),(PW-0.2,0.26,0.045),MORTAR))
+    grp('batafront',box('mortarline',(PX,PY-PD/2+0.22,z+0.15),(PW-0.2,0.26,0.045),MORTAR))
     grp(f'bata{row}',box('mortarlineB',(PX,PY+PD/2-0.22,z+0.15),(PW-0.2,0.26,0.045),MORTAR))
 # tumpukan bata + adukan semen di halaman
 for r in range(3):
@@ -751,147 +751,193 @@ WIDE=((0,-8.6,4.2),(0,4.6,1.2)); MED=((0,-4.4,2.3),(0,2.4,1.25))
 PIT=((5.0,-1.6,5.2),(0,4.35,-0.35)); PIT2=((-5.0,-1.4,5.0),(0,4.4,-0.35))
 CLOSE=((3.8,-0.6,3.9),(0,4.25,-0.3))
 BATA6=tuple(f'bata{i}' for i in range(6))
+BATA_ALL=BATA6+('batafront','pitfront')
 SHOTS=[]
 def S(cam_,fn,caption,pose_name): SHOTS.append((cam_,fn,caption,pose_name))
 # 1 hook halaman rumah di kota
 S(WIDE,lambda:(trio(dimas=(PD,170,(95,20,55),(95,-20,55),(0.15,0.11),-0.2,0.9,0,0,-4)),
-  show('lubang','tanah','alat'),show_label(None)),
+  show('lubang','pitfront','tanah','alat'),show_label(None)),
   'Dimas: "Halaman rumahku mau kubuat kolam!"','POSE AWAL - hook halaman')
 # 2 Dimas menggali
 S(MED,lambda:(trio(dimas=((-2.05,2.35,0),32,(78,14,48),(78,-14,48),(0.13,0.09),0.15,1.0,0,10,18),
   nara=(PN,55,CALM_L,(70,-25,80),(0.12,0.07),0.1,1.0,16,0,2)),
-  show('lubang','tanah','alat'),show_label('galian')),
+  show('lubang','pitfront','tanah','alat'),show_label('galian')),
   'Narator: "Dimas menggali tanah di halaman."','AKSI - menggali')
 # 3 sorot GALIAN
 S(PIT,lambda:(hide_char('nara'),hide_char('pakrt'),pose('dimas',(-2.5,2.2,0),35,(10,10,35),(88,-14,30),(0.14,0.1),-0.1,1.0,-14,0,4),
-  show('lubang','tanah','alat'),show_label('galian')),
+  show('lubang','pitfront','tanah','alat'),show_label('galian')),
   'Dimas: "Lubangnya dalam juga!"','SOROT OBJEK - galian')
 # 4 air mengisi, jadi kolam
 S(PIT2,lambda:(trio(dimas=(PD,165,(140,45,70),(140,-45,70),(0.16,0.13),-0.25,0.85,0,0,-5),
   nara=(PN,140,(130,40,75),(130,-40,75),(0.15,0.12),-0.2,0.88,8,0,-4)),
-  show('lubang','air','tanah','alat'),show_label('air')),
+  show('lubang','pitfront','air','tanah','alat'),show_label('air')),
   'Dimas: "Wah, langsung punya kolam!"','REAKSI - kolam')
 # 5 Pak RT geleng
 S(MED,lambda:(trio(pakrt=(PP,195,(18,14,55),(18,-14,55),(0.12,0.06),0.2,0.85,20,0,3),
   dimas=(PD,60,CALM_L,CALM_R,(0.11,0.08),0.25,1.05,20,0,0),
   nara=(PN,55,CALM_L,CALM_R,(0.11,0.07),0.15,1.0,18,0,0)),
-  show('lubang','air','tanah'),show_label(None)),
+  show('lubang','pitfront','air','tanah'),show_label(None)),
   'Pak RT: "Itu bukan kolam, itu lubang."','POSE - Pak RT geleng')
 # 6 hujan datang
 S(WIDE,lambda:(trio(dimas=(PD,150,(150,50,65),(150,-50,65),(0.11,0.15),0.45,1.12,0,0,-6),
   nara=(PN,120,(125,38,95),(125,-38,95),(0.1,0.14),0.45,1.12,10,0,-4),
   pakrt=(PP,200,CALM_L,(85,-18,35),(0.13,0.09),0.1,1.0,14,0,3)),
-  show('lubang','air','hujan','tanah'),show_label(None)),
+  show('lubang','pitfront','air','hujan','tanah'),show_label(None)),
   'Nara: "Hujan deras datang!"','AKSI - hujan')
 # 7 sorot DINDING RUNTUH
 S(PIT,lambda:(hide_char('nara'),hide_char('pakrt'),pose('dimas',(-2.6,2.1,0),38,(145,48,65),(145,-48,65),(0.11,0.16),0.5,1.15,-10,0,-7),
-  show('lubang','runtuh','hujan','tanah'),show_label('runtuh')),
+  show('lubang','pitfront','runtuh','hujan','tanah'),show_label('runtuh')),
   'Narator: "Dinding tanahnya runtuh!"','SOROT OBJEK - dinding runtuh')
 # 8 kolam jadi lumpur, Dimas sedih
 S(MED,lambda:(trio(dimas=(PD,175,(20,16,60),(20,-16,60),(0.1,0.05),0.4,0.65,0,18,10),
   nara=(PN,120,(30,22,85),(30,-22,85),(0.11,0.06),0.3,0.8,10,10,6)),
-  show('lubang','runtuh','tanah'),show_label(None)),
+  show('lubang','pitfront','runtuh','tanah'),show_label(None)),
   'Dimas: "Kolamku jadi lumpur..."','REAKSI - sedih')
 # 9 Pak RT menjelaskan dinding harus dibuat
 S(MED,lambda:(trio(pakrt=(PP,188,(12,12,40),(92,-16,30),(0.14,0.12),-0.05,1.0,18,0,4),
   dimas=(PD,55,CALM_L,CALM_R,(0.11,0.07),0.15,1.0,20,0,0),
   nara=(PN,50,CALM_L,CALM_R,(0.11,0.07),0.1,1.0,18,0,0)),
-  show('lubang','runtuh','tanah','tumpukbata','semen'),show_label(None)),
+  show('lubang','pitfront','runtuh','tanah','tumpukbata','semen'),show_label(None)),
   'Pak RT: "Dinding harus dibuat, bukan dibiarkan."','POSE - menjelaskan')
 # 10 sorot BATA
 S(((-5.6,-0.6,2.2),(-3.4,4.4,0.5)),lambda:(trio(dimas=((-2.7,3.3,0),-32,(10,10,35),(85,-14,30),(0.14,0.1),-0.1,1.0,-16,0,4)),
-  hide_char('nara'),hide_char('pakrt'),show('lubang','tumpukbata','semen'),show_label('bata')),
+  hide_char('nara'),hide_char('pakrt'),show('lubang','pitfront','tumpukbata','semen'),show_label('bata')),
   'Pak RT: "Pasang dinding bata keliling."','SOROT OBJEK - bata')
 # 11 sorot SEMEN
 S(((-5.4,-0.4,2.0),(-3.4,3.8,0.4)),lambda:(pose('pakrt',(-2.45,2.75,0),-38,(10,10,35),(86,-14,30),(0.14,0.11),-0.05,1.0,-16,0,4),
-  hide_char('nara'),hide_char('dimas'),show('lubang','tumpukbata','semen'),show_label('semen')),
+  hide_char('nara'),hide_char('dimas'),show('lubang','pitfront','tumpukbata','semen'),show_label('semen')),
   'Pak RT: "Bata disusun dengan semen."','SOROT OBJEK - semen')
 # 12 bata baris pertama
 S(PIT,lambda:(trio(dimas=((-2.45,2.5,0),40,(72,14,45),(72,-14,45),(0.13,0.09),0.1,1.0,0,8,14)),
-  hide_char('nara'),show('lubang','bata0','tumpukbata','semen','tanah'),show_label(None)),
+  hide_char('nara'),show('lubang','pitfront','batafront','bata0','tumpukbata','semen','tanah'),show_label(None)),
   'Dimas: "Baris pertama naik!"','AKSI - bata baris 1')
 # 13 bata naik baris demi baris
 S(PIT2,lambda:(trio(nara=((-2.8,2.3,0),42,(10,10,35),(84,-14,30),(0.14,0.1),-0.1,1.0,-14,0,3)),
-  hide_char('dimas'),show('lubang','bata0','bata1','bata2','tumpukbata','semen'),show_label(None)),
+  hide_char('dimas'),show('lubang','pitfront','batafront','bata0','bata1','bata2','tumpukbata','semen'),show_label(None)),
   'Nara: "Dindingnya naik baris demi baris."','AKSI - bata naik')
 # 14 dinding bata selesai
-S(PIT,lambda:(trio(),show('lubang',*BATA6,'tumpukbata','semen'),show_label(None)),
+S(PIT,lambda:(trio(),show('lubang',*BATA_ALL,'tumpukbata','semen'),show_label(None)),
   'Pak RT: "Nah, dinding keras menahan tanah."','POSE - dinding selesai')
 # 15 tabrakan tumpukan bata: jatuh kesakitan duuggg
 S(MED,lambda:(trio(dimas=((-2.75,2.15,-0.5),-125,(58,16,72),(58,-16,72),(0.11,0.15),0.55,0.55,0,16,-14,(-78,72)),
   nara=(PN,85,(125,40,95),(125,-40,95),(0.1,0.14),0.45,1.12,14,0,-3),
   pakrt=(PP,190,(70,20,60),(70,-20,60),(0.12,0.1),0.35,1.05,16,0,6)),
-  show('lubang',*BATA6,'tumpukbata','semen','bintang'),show_label('duuggg')),
+  show('lubang',*BATA_ALL,'tumpukbata','semen','bintang'),show_label('duuggg')),
   'Dimas: "Aduh! Kesandung bata!" (duuggg)','REAKSI TABRAKAN - jatuh')
 # 16 Dimas bangun
 S(MED,lambda:(trio(dimas=((-2.7,2.2,0),-115,(30,18,80),(95,-30,85),(0.12,0.09),0.3,0.85,10,8,8),
   nara=(PN,90,CALM_L,(75,-28,80),(0.13,0.1),0.1,1.0,14,0,2)),
-  show('lubang',*BATA6,'tumpukbata','semen'),show_label(None)),
+  show('lubang',*BATA_ALL,'tumpukbata','semen'),show_label(None)),
   'Dimas: "Aman, bangun lagi."','REAKSI - bangun')
 # 17 sorot KERIKIL resapan
 S(CLOSE,lambda:(hide_char('nara'),hide_char('pakrt'),pose('dimas',(-3.15,1.65,0),38,(10,10,35),(86,-14,30),(0.14,0.1),-0.1,1.0,-14,6,6),
-  show('lubang',*BATA6,'kerikil'),show_label('kerikil')),
+  show('lubang',*BATA_ALL,'kerikil'),show_label('kerikil')),
   'Pak RT: "Dasar diberi kerikil resapan."','SOROT OBJEK - kerikil')
 # 18 sorot PASIR
 S(CLOSE,lambda:(hide_char('dimas'),hide_char('pakrt'),pose('nara',(-3.15,1.65,0),38,(10,10,35),(86,-14,30),(0.14,0.1),-0.1,1.0,-14,6,6),
-  show('lubang',*BATA6,'kerikil','pasir'),show_label('pasir')),
+  show('lubang',*BATA_ALL,'kerikil','pasir'),show_label('pasir')),
   'Pak RT: "Lalu pasir di atasnya."','SOROT OBJEK - pasir')
 # 19 sorot PIPA MASUK + kloset
 S(((-5.2,1.2,3.0),(-1.5,6.6,0.7)),lambda:(pose('pakrt',(-3.3,4.9,0),-30,(10,10,35),(88,-14,30),(0.14,0.11),-0.05,1.0,-16,0,4),
-  hide_char('nara'),hide_char('dimas'),show('lubang',*BATA6,'kerikil','pasir','pipa','kloset'),show_label('pipa')),
+  hide_char('nara'),hide_char('dimas'),show('lubang',*BATA_ALL,'kerikil','pasir','pipa','kloset'),show_label('pipa')),
   'Pak RT: "Pipa masuk miring dari kloset."','SOROT OBJEK - pipa masuk')
 # 20 sorot LEHER ANGSA
 S(CLOSE,lambda:(hide_char('nara'),hide_char('dimas'),pose('pakrt',(3.15,1.65,0),-38,(10,10,35),(86,-14,30),(0.14,0.11),-0.05,1.0,14,6,6),
-  show('lubang',*BATA6,'kerikil','pasir','pipa','kloset','leher'),show_label('leher')),
+  show('lubang',*BATA_ALL,'kerikil','pasir','pipa','kloset','leher'),show_label('leher')),
   'Pak RT: "Leher angsa menahan bau balik."','SOROT OBJEK - leher angsa')
 # 21 Nara tutup hidung tertawa
 S(MED,lambda:(trio(nara=(PN,150,(95,18,95),(30,-20,70),(0.15,0.12),-0.25,0.8,8,0,6),
   pakrt=(PP,195,CALM_L,(80,-22,75),(0.15,0.11),-0.2,0.88,16,0,3),
   dimas=(PD,120,(90,35,90),(90,-35,90),(0.15,0.12),-0.25,0.82,-8,0,6)),
-  show('lubang',*BATA6,'pipa','kloset','leher'),show_label(None)),
+  show('lubang',*BATA_ALL,'pipa','kloset','leher'),show_label(None)),
   'Nara: "Pantas baunya tidak balik!"','REAKSI - tertawa')
 # 22 sorot SEKAT 2 RUANG + endapan + jernih
 S(PIT,lambda:(hide_char('nara'),hide_char('dimas'),pose('pakrt',(3.2,1.65,0),-36,(10,10,35),(88,-14,30),(0.14,0.11),-0.05,1.0,14,4,5),
-  show('lubang',*BATA6,'kerikil','pasir','pipa','leher','sekat','endapan','jernih'),show_label('sekat')),
+  show('lubang',*BATA_ALL,'kerikil','pasir','pipa','leher','sekat','endapan','jernih'),show_label('sekat')),
   'Pak RT: "Sekat membagi dua ruang."','SOROT OBJEK - sekat')
 # 23 sorot BAKTERI
 S(CLOSE,lambda:(hide_char('pakrt'),pose('nara',(-3.15,1.65,0),38,(10,10,35),(86,-14,30),(0.14,0.11),-0.1,1.05,-14,8,8),
   pose('dimas',(3.15,1.65,0),-38,CALM_L,CALM_R,(0.12,0.08),0.2,1.05,14,6,6),
-  show('lubang',*BATA6,'sekat','endapan','jernih','bakteri'),show_label('bakteri')),
+  show('lubang',*BATA_ALL,'sekat','endapan','jernih','bakteri'),show_label('bakteri')),
   'Pak RT: "Bakteri mengurai kotoran pelan-pelan."','SOROT OBJEK - bakteri')
 # 24 peringatan minyak/kimia
 S(MED,lambda:(trio(pakrt=(PP,190,(15,12,40),(92,-18,30),(0.14,0.12),0.1,1.0,18,0,4),
   dimas=(PD,55,CALM_L,CALM_R,(0.11,0.08),0.3,1.05,20,0,0),
   nara=(PN,50,CALM_L,CALM_R,(0.11,0.07),0.2,1.0,18,0,0)),
-  show('lubang',*BATA6,'sekat','endapan','jernih','bakteri'),show_label(None)),
+  show('lubang',*BATA_ALL,'sekat','endapan','jernih','bakteri'),show_label(None)),
   'Pak RT: "Jangan buang minyak, bakterinya mati."','POSE - peringatan')
 # 25 sorot TUTUP BETON
 S(PIT2,lambda:(trio(dimas=((-3.2,1.65,0),40,(68,14,45),(68,-14,45),(0.13,0.09),0.05,1.0,0,8,12)),
-  hide_char('nara'),show('lubang',*BATA6,'sekat','tutup'),show_label('tutup')),
+  hide_char('nara'),show('lubang',*BATA_ALL,'sekat','tutup'),show_label('tutup')),
   'Dimas: "Terakhir, tutup beton!"','SOROT OBJEK - tutup beton')
 # 26 sorot LUBANG SEDOT
 S(((4.3,0.4,3.1),(0.6,4.5,0.3)),lambda:(hide_char('nara'),hide_char('dimas'),
   pose('pakrt',(3.2,1.75,0),-34,(10,10,35),(88,-14,30),(0.14,0.11),-0.05,1.0,14,4,5),
-  show('lubang',*BATA6,'tutup','sedot'),show_label('sedot')),
+  show('lubang',*BATA_ALL,'tutup','sedot'),show_label('sedot')),
   'Pak RT: "Ada lubang sedot untuk perawatan."','SOROT OBJEK - lubang sedot')
 # 27 bahan berurutan
-S(((0,-5.2,2.6),(0,1.6,0.7)),lambda:(trio(),show('lubang',*BATA6,'tutup','sedot','bahan'),show_label(None)),
+S(((0,-5.2,2.6),(0,1.6,0.7)),lambda:(trio(),show('lubang',*BATA_ALL,'tutup','sedot','bahan'),show_label(None)),
   'Narator: "Bata, kerikil, pasir, pipa, semen."','POSE - bahan berurutan')
 # 28 punchline
 S(MED,lambda:(trio(pakrt=(PP,192,(15,12,40),(94,-18,30),(0.15,0.12),-0.15,0.9,18,0,4),
   dimas=(PD,150,(25,18,80),(25,-18,80),(0.12,0.07),0.25,0.85,16,12,8),
   nara=(PN,135,(90,40,92),(90,-40,92),(0.15,0.12),-0.25,0.8,10,0,5)),
-  show('lubang',*BATA6,'tutup','sedot'),show_label(None)),
+  show('lubang',*BATA_ALL,'tutup','sedot'),show_label(None)),
   'Pak RT: "Kolamnya berubah tugas jadi septic tank."','POSE AKHIR - punchline')
 # 29 trio senang di atas tutup
 S(WIDE,lambda:(trio(nara=(PN,160,(145,45,75),(20,-12,40),(0.15,0.12),-0.2,0.9,8,0,-3),
   dimas=(PD,178,(145,45,75),(145,-45,75),(0.15,0.12),-0.2,0.9,0,0,-3),
   pakrt=(PP,198,(20,12,40),(145,-45,75),(0.15,0.1),-0.15,0.92,-8,0,-2)),
-  show('lubang',*BATA6,'tutup','sedot'),show_label(None)),
+  show('lubang',*BATA_ALL,'tutup','sedot'),show_label(None)),
   'Semua: "Septic tank jadi, halaman aman!"','POSE AKHIR - senang')
 # 30 closing wide kota
-S(((0,-10.5,5.0),(0,5.5,1.6)),lambda:(trio(),show('lubang',*BATA6,'tutup','sedot'),show_label(None)),
+S(((0,-10.5,5.0),(0,5.5,1.6)),lambda:(trio(),show('lubang',*BATA_ALL,'tutup','sedot'),show_label(None)),
   'Narator: "Kalau cuma gali, hujan yang menentukan."','POSE AKHIR - closing')
+
+# ===== X-RAY CUTAWAY BAWAH TANAH =====
+def xray_mat(name,color,alpha=0.32):
+    m=bpy.data.materials.new(name); m.use_nodes=True; nt=m.node_tree; nt.nodes.clear()
+    out=nt.nodes.new('ShaderNodeOutputMaterial')
+    mix=nt.nodes.new('ShaderNodeMixShader'); mix.inputs['Fac'].default_value=alpha
+    transp=nt.nodes.new('ShaderNodeBsdfTransparent')
+    em=nt.nodes.new('ShaderNodeEmission'); em.inputs['Color'].default_value=(*srgb2lin(color),1); em.inputs['Strength'].default_value=0.9
+    nt.links.new(transp.outputs['BSDF'],mix.inputs[1]); nt.links.new(em.outputs['Emission'],mix.inputs[2])
+    nt.links.new(mix.outputs['Shader'],out.inputs['Surface'])
+    try: m.surface_render_method='BLENDED'
+    except Exception: pass
+    return m
+XSOIL=xray_mat('xraysoil',(0.55,0.4,0.24),0.16)
+XSOIL2=xray_mat('xraysoil2',(0.42,0.3,0.18),0.38)
+# lempeng tanah tembus pandang di depan tangki + lapisan strata samping
+grp('xray',box('xrayfront',(0,2.62,-0.72),(7.6,0.16,1.95),XSOIL))
+grp('xray',box('xraylayer1',(0,2.6,0.04),(7.6,0.18,0.1),xray_mat('xraytop',(0.25,0.55,0.2),0.5)))
+grp('xray',box('xraydeep',(0,2.62,-2.75),(9.5,0.2,1.9),xray_mat('xraydeep',(0.4,0.29,0.17),0.92)))
+grp('xray',box('xraylayer2',(0,2.6,-1.28),(7.6,0.18,0.14),XSOIL2))
+grp('xray',box('xrayleft',(-3.15,4.2,-0.72),(2.3,2.9,1.95),XSOIL2))
+grp('xray',box('xrayright',(3.15,4.2,-0.72),(2.3,2.9,1.95),XSOIL2))
+grp('xray',box('xraybottom',(0,4.2,-1.86),(7.6,2.9,0.3),XSOIL2))
+# garis potong X-ray menyala di tepi
+for gx in (-3.8,3.8):
+    grp('xray',box('xrayedge',(gx,2.55,-0.72),(0.07,0.07,1.95),mat('xrayglow',(0.3,0.95,1.0),1.6,flat=True)))
+grp('xray',box('xrayedgeT',(0,2.55,0.28),(7.6,0.07,0.07),mat('xrayglow',(0.3,0.95,1.0),1.6,flat=True)))
+label('xray','X-RAY BAWAH TANAH',(0,2.2,1.05),0.58)
+def xray_on():
+    # singkirkan penghalang depan agar cutaway terang terbaca, kamera tidak masuk tanah
+    for o in bpy.data.objects:
+        if o.name.startswith(('yardF','yardL','yardR','sidewalk','fence','gate','path','roadfront','dash','ground')):
+            o.hide_render=True
+    show('lubang',*BATA6,'kerikil','pasir','pipa','kloset','leher','sekat','endapan','jernih','bakteri','tutup','sedot','xray')
+    show_label('xray')
+XRAYCAM=((0,-4.4,0.85),(0,4.3,-0.5))
+S(XRAYCAM,lambda:(hide_char('nara'),hide_char('dimas'),hide_char('pakrt'),xray_on()),
+  'Narator: "X-ray: ini isi bawah tanahnya."','X-RAY - cutaway penuh')
+S(((3.2,-4.2,0.75),(-0.4,4.3,-0.55)),lambda:(hide_char('nara'),hide_char('dimas'),hide_char('pakrt'),xray_on(),show_label('bata')),
+  'Narator: "Dinding bata dan kerikil resapan."','X-RAY - bata + kerikil')
+S(((-3.2,-4.2,1.1),(0.2,4.6,-0.3)),lambda:(hide_char('nara'),hide_char('dimas'),hide_char('pakrt'),xray_on(),show_label('pipa')),
+  'Narator: "Pipa masuk dan sekat dua ruang."','X-RAY - pipa + sekat')
+S(XRAYCAM,lambda:(pose('pakrt',(3.35,1.5,0),-32,(10,10,35),(90,-16,30),(0.15,0.12),-0.15,0.92,14,0,4),
+  hide_char('nara'),hide_char('dimas'),xray_on(),show_label('tutup')),
+  'Pak RT: "Endapan, air jernih, tutup beton di atas."','X-RAY - endapan + tutup')
 
 os.makedirs(OUT+'/stills',exist_ok=True)
 meta=[]

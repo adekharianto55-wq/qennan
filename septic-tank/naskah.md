@@ -8,7 +8,7 @@ Anti-tembus: Dimas kesandung tumpukan bata, jatuh kesakitan, duuggg, bangun.
 Karakter buatan bos: Nara pink, Dimas hijau topi biru, Pak RT biru tua peci.
 Checklist 5 istilah material, palette Standard.
 
-## Alur 30 still
+## Alur 34 still
 
 1. Hook halaman rumah di kota — Dimas mau membuat kolam.
 2. Dimas menggali tanah di halaman. SOROT: GALIAN.
@@ -40,6 +40,10 @@ Checklist 5 istilah material, palette Standard.
 28. Punchline Pak RT: "Kolamnya berubah tugas jadi septic tank."
 29. Trio senang, septic tank jadi, halaman aman.
 30. Closing: "Kalau cuma gali, hujan yang menentukan."
+31. X-RAY cutaway penuh bawah tanah, tanah tembus pandang.
+32. X-RAY dinding bata + kerikil resapan.
+33. X-RAY pipa masuk + sekat dua ruang.
+34. X-RAY endapan, air jernih, tutup beton.
 
 ## Bahan berurutan
 

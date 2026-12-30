@@ -8,8 +8,10 @@ BASE=ASSETS
 T0=time.time()
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc=bpy.context.scene
-sc.render.engine='CYCLES'; sc.cycles.samples=1; sc.cycles.use_denoising=False
-sc.cycles.max_bounces=0; sc.cycles.transparent_max_bounces=2
+sc.render.engine='CYCLES'; sc.cycles.samples=int(os.environ.get('SAMPLES','16')); sc.cycles.use_denoising=True
+sc.cycles.use_adaptive_sampling=True; sc.cycles.adaptive_threshold=0.08
+sc.cycles.max_bounces=3; sc.cycles.diffuse_bounces=1; sc.cycles.glossy_bounces=1; sc.cycles.transparent_max_bounces=3
+sc.cycles.caustics_reflective=False; sc.cycles.caustics_refractive=False
 try:
  sc.cycles.tile_size=1024
 except Exception: pass
@@ -23,7 +25,11 @@ sc.view_settings.view_transform='Standard'
 sc.render.image_settings.file_format='PNG'
 world=bpy.data.worlds.new('W'); sc.world=world; world.use_nodes=True
 world.node_tree.nodes['Background'].inputs[0].default_value=(0.35,0.62,0.95,1)
-world.node_tree.nodes['Background'].inputs[1].default_value=1.0
+world.node_tree.nodes['Background'].inputs[1].default_value=0.55
+# 5) Directional Shadow ASLI: matahari satu arah, bayangan tajam searah
+_sun_data=bpy.data.lights.new('Matahari','SUN'); _sun_data.energy=4.6; _sun_data.angle=0.012
+_sun=bpy.data.objects.new('Matahari',_sun_data); bpy.context.collection.objects.link(_sun)
+_sun.rotation_euler=Vector((0.55,0.35,-0.75)).normalized().to_track_quat('-Z','Y').to_euler()
 
 def srgb2lin(c): return tuple(((v+0.055)/1.055)**2.4 if v>0.04045 else v/12.92 for v in c)
 def hexc(h):
@@ -31,129 +37,132 @@ def hexc(h):
 # ---- toon emission material: warna * (ambient + diffuse dot(N,L)) , tanpa sampling lampu ----
 MATS={}
 def mat(name,color,bright=1.0,flat=False):
+    # ===== 5 ISTILAH PATEN, ASLI (bukan emission palsu) =====
+    # 1 Procedural Noise  : Noise Texture mengotori/menghidupkan warna dasar
+    # 2 Bump Mapping      : Noise/Wave -> Bump node -> Normal Principled
+    # 3 Roughness Map     : Noise -> Map Range -> input Roughness Principled
+    # 4 Ambient Occlusion : AO node (celah & bawah objek gelap) + cakram kontak
+    # 5 Directional Shadow: Sun satu arah (di atas) + bayangan Cycles asli
+    # Palette Standard (view_transform di atas), bukan ACES.
     key=(name,bright,flat)
     if key in MATS: return MATS[key]
     if isinstance(color,str): color=hexc(color)
     else: color=srgb2lin(color)
     m=bpy.data.materials.new(name); m.use_nodes=True
     nt=m.node_tree; nt.nodes.clear()
-    out=nt.nodes.new('ShaderNodeOutputMaterial'); em=nt.nodes.new('ShaderNodeEmission')
-    em.inputs['Strength'].default_value=bright
+    out=nt.nodes.new('ShaderNodeOutputMaterial')
     if flat:
-        em.inputs['Color'].default_value=(*color,1)
+        em=nt.nodes.new('ShaderNodeEmission')
+        em.inputs['Color'].default_value=(*color,1); em.inputs['Strength'].default_value=bright
+        nt.links.new(em.outputs['Emission'],out.inputs['Surface'])
+        MATS[key]=m; return m
+    nm=name.lower()
+    # kategori: (noise_scale, kontras, bump_strength, bump_distance,
+    #            rough_lo, rough_hi, metallic, ruang, anyaman_wave)
+    if 'keran' in nm or nm=='pole' or 'fence' in nm:
+        cfg=(6.0,0.16,0.22,0.012, 0.06,0.22,0.92,'object',0)      # logam kinclong
+    elif 'pipe' in nm:
+        cfg=(4.0,0.14,0.18,0.01, 0.08,0.24,0.05,'object',0)       # pipa PVC glossy
+    elif 'carglass' in nm:
+        cfg=(3.0,0.08,0.08,0.006, 0.03,0.1,0.0,'object',0)
+    elif 'water' in nm:
+        cfg=(2.2,0.3,0.5,0.03, 0.04,0.16,0.0,'world',0)
+    elif any(k in nm for k in ('top','shirt','pants','peci','topi','sandal','tikar')):
+        cfg=(14.0,0.3,0.45,0.012, 0.86,1.0,0.0,'object',1)        # kain kusam + anyaman
+    elif 'skin' in nm:
+        cfg=(9.0,0.12,0.18,0.008, 0.45,0.65,0.0,'object',0)
+    elif 'hair' in nm or 'brow' in nm:
+        cfg=(16.0,0.35,0.35,0.01, 0.5,0.8,0.0,'object',0)
+    elif 'brick' in nm:
+        cfg=(5.5,0.62,1.0,0.055, 0.78,0.97,0.0,'world',0)         # bata kasar berbintik
+    elif 'soil' in nm or 'mud' in nm or 'sediment' in nm:
+        cfg=(4.5,0.66,1.0,0.07, 0.85,1.0,0.0,'world',0)           # tanah galian
+    elif 'gravel' in nm:
+        cfg=(11.0,0.7,1.0,0.06, 0.8,0.98,0.0,'world',0)           # kerikil
+    elif 'sand' in nm:
+        cfg=(18.0,0.5,0.9,0.035, 0.88,1.0,0.0,'world',0)          # pasir
+    elif 'mortar' in nm or 'conc' in nm or 'lid' in nm:
+        cfg=(6.0,0.38,0.65,0.035, 0.75,0.95,0.0,'world',0)         # semen/beton
+    elif nm=='road':
+        cfg=(7.0,0.6,0.85,0.04, 0.82,0.98,0.0,'world',0)          # aspal hitam bertekstur
+    elif 'deadgrass' in nm or 'bush' in nm or 'vine' in nm:
+        cfg=(9.0,0.48,0.65,0.04, 0.85,1.0,0.0,'world',0)
+    elif 'bark' in nm or 'door' in nm:
+        cfg=(8.0,0.55,0.95,0.04, 0.7,0.92,0.0,'object',1)         # serat/ukiran kayu
+    elif 'wall' in nm:
+        cfg=(3.2,0.42,0.75,0.04, 0.78,0.95,0.0,'world',0)         # dinding plester
+    elif 'roof' in nm:
+        cfg=(5.0,0.48,0.85,0.04, 0.65,0.9,0.0,'world',0)          # genteng
+    elif 'carred' in nm:
+        cfg=(3.0,0.12,0.15,0.008, 0.1,0.26,0.25,'object',0)
     else:
-        # --- checklist paten 5 istilah (pendekatan emission toon, Cycles samples=1) ---
-        # 1 Procedural Noise, 2 Bump Mapping (normal diganggu noise), 3 Roughness Map
-        # (specular Blinn: logam kinclong, kain kusam, divariasi noise),
-        # 4 Ambient Occlusion (pointiness: celah gelap), 5 Directional Shadow
-        # (arah cahaya tetap di bawah + bayangan geometri searah di scene).
-        nm=name.lower()
-        # noise_amt, noise_scale, ruang, bump, spec_strength, spec_exponent
-        if 'wall' in nm or 'towerw' in nm: cfg=(0.58,1.4,'world',0.85,0.04,8)
-        elif nm=='road': cfg=(0.85,2.2,'world',0.6,0.09,14)
-        elif nm in ('conc','dconc'): cfg=(0.6,1.8,'world',0.7,0.03,8)
-        elif nm=='deadgrass': cfg=(0.7,0.9,'world',0.5,0.0,8)
-        elif 'roof' in nm: cfg=(0.38,1.6,'world',0.45,0.1,20)
-        elif 'door' in nm: cfg=(0.32,2.0,'world',0.42,0.08,16)
-        elif nm in ('vine','bush','bark'): cfg=(0.52,2.4,'world',0.62,0.0,8)
-        elif nm=='pole': cfg=(0.18,3.0,'world',0.15,1.05,55)
-        elif nm=='carred': cfg=(0.12,2.0,'object',0.1,1.0,60)
-        elif nm=='carglass': cfg=(0.06,2.0,'object',0.05,0.92,120)
-        elif nm=='solar': cfg=(0.16,3.0,'object',0.1,1.25,55)
-        elif nm=='senter': cfg=(0.12,3.0,'object',0.12,0.72,70)
-        elif nm=='timer': cfg=(0.16,3.0,'object',0.2,0.38,40)
-        elif any(k in nm for k in ('top','shirt','pants','peci','topi','sandal')): cfg=(0.3,9.0,'object',0.55,0.02,6)
-        elif 'skin' in nm: cfg=(0.08,7.0,'object',0.12,0.15,24)
-        elif 'hair' in nm or 'brow' in nm: cfg=(0.2,10.0,'object',0.42,0.22,30)
-        elif nm=='cat': cfg=(0.16,8.0,'object',0.32,0.05,10)
-        elif nm=='dash': cfg=(0.28,3.0,'world',0.3,0.02,8)
-        else: cfg=(0.14,3.0,'world',0.22,0.07,16)
-        noise_amt,noise_scale,noise_space,bump_amt,spec_str,spec_exp=cfg
-        geo=nt.nodes.new('ShaderNodeNewGeometry')
-        # 1) Procedural Noise
-        noise=nt.nodes.new('ShaderNodeTexNoise')
-        noise.inputs['Scale'].default_value=noise_scale
-        noise.inputs['Detail'].default_value=3.0
-        noise.inputs['Roughness'].default_value=0.72
-        if noise_space=='world':
-            nt.links.new(geo.outputs['Position'],noise.inputs['Vector'])
-        else:
-            tc=nt.nodes.new('ShaderNodeTexCoord')
-            nt.links.new(tc.outputs['Object'],noise.inputs['Vector'])
-        nfac=nt.nodes.new('ShaderNodeMath'); nfac.operation='MULTIPLY_ADD'
-        nfac.inputs[1].default_value=noise_amt; nfac.inputs[2].default_value=1.0-noise_amt/2
-        nt.links.new(noise.outputs['Fac'],nfac.inputs[0])
-        # 2) Bump Mapping semu: normal diganggu turunan noise (ukiran/serat)
-        sub=nt.nodes.new('ShaderNodeVectorMath'); sub.operation='SUBTRACT'
-        sub.inputs[1].default_value=(0.5,0.5,0.5)
-        nt.links.new(noise.outputs['Color'],sub.inputs[0])
-        scl=nt.nodes.new('ShaderNodeVectorMath'); scl.operation='SCALE'
-        scl.inputs['Scale'].default_value=bump_amt
-        nt.links.new(sub.outputs['Vector'],scl.inputs[0])
-        addn=nt.nodes.new('ShaderNodeVectorMath'); addn.operation='ADD'
-        nt.links.new(geo.outputs['Normal'],addn.inputs[0])
-        nt.links.new(scl.outputs['Vector'],addn.inputs[1])
-        nrm=nt.nodes.new('ShaderNodeVectorMath'); nrm.operation='NORMALIZE'
-        nt.links.new(addn.outputs['Vector'],nrm.inputs[0])
-        # arah cahaya tetap (dasar Directional Shadow)
-        comb=nt.nodes.new('ShaderNodeCombineXYZ')
-        comb.inputs['X'].default_value=-0.35; comb.inputs['Y'].default_value=-0.55; comb.inputs['Z'].default_value=0.76
-        dot=nt.nodes.new('ShaderNodeVectorMath'); dot.operation='DOT_PRODUCT'
-        nt.links.new(nrm.outputs['Vector'],dot.inputs[0]); nt.links.new(comb.outputs['Vector'],dot.inputs[1])
-        ma=nt.nodes.new('ShaderNodeMath'); ma.operation='MULTIPLY_ADD'
-        ma.inputs[1].default_value=0.55; ma.inputs[2].default_value=0.62
-        nt.links.new(dot.outputs['Value'],ma.inputs[0])
-        clamp=nt.nodes.new('ShaderNodeMath'); clamp.operation='MINIMUM'; clamp.inputs[1].default_value=1.18
-        nt.links.new(ma.outputs['Value'],clamp.inputs[0])
-        # gabung diffuse * noise
-        shade=nt.nodes.new('ShaderNodeMath'); shade.operation='MULTIPLY'
-        nt.links.new(clamp.outputs['Value'],shade.inputs[0])
-        nt.links.new(nfac.outputs['Value'],shade.inputs[1])
-        # 4) Ambient Occlusion dari pointiness (celah/sudut dalam gelap)
-        ao=nt.nodes.new('ShaderNodeMath'); ao.operation='MULTIPLY_ADD'
-        ao.inputs[1].default_value=0.34; ao.inputs[2].default_value=0.83
-        nt.links.new(geo.outputs['Pointiness'],ao.inputs[0])
-        aoclamp=nt.nodes.new('ShaderNodeMath'); aoclamp.operation='MINIMUM'; aoclamp.inputs[1].default_value=1.05
-        nt.links.new(ao.outputs['Value'],aoclamp.inputs[0])
-        shade2=nt.nodes.new('ShaderNodeMath'); shade2.operation='MULTIPLY'
-        nt.links.new(shade.outputs['Value'],shade2.inputs[0])
-        nt.links.new(aoclamp.outputs['Value'],shade2.inputs[1])
-        mix=nt.nodes.new('ShaderNodeMixRGB'); mix.blend_type='MULTIPLY'; mix.inputs['Fac'].default_value=1.0
-        mix.inputs['Color1'].default_value=(*color,1)
-        nt.links.new(shade2.outputs['Value'],mix.inputs['Color2'])
-        # 3) Roughness Map semu: specular Blinn, kekuatan/ketajaman per material,
-        #    divariasi noise (peta roughness) -> logam kinclong, kain kusam
-        negv=nt.nodes.new('ShaderNodeVectorMath'); negv.operation='SCALE'
-        negv.inputs['Scale'].default_value=-1.0
-        nt.links.new(geo.outputs['Incoming'],negv.inputs[0])
-        half=nt.nodes.new('ShaderNodeVectorMath'); half.operation='ADD'
-        nt.links.new(comb.outputs['Vector'],half.inputs[0])
-        nt.links.new(negv.outputs['Vector'],half.inputs[1])
-        halfn=nt.nodes.new('ShaderNodeVectorMath'); halfn.operation='NORMALIZE'
-        nt.links.new(half.outputs['Vector'],halfn.inputs[0])
-        sdot=nt.nodes.new('ShaderNodeVectorMath'); sdot.operation='DOT_PRODUCT'
-        nt.links.new(nrm.outputs['Vector'],sdot.inputs[0])
-        nt.links.new(halfn.outputs['Vector'],sdot.inputs[1])
-        smax=nt.nodes.new('ShaderNodeMath'); smax.operation='MAXIMUM'; smax.inputs[1].default_value=0.0
-        nt.links.new(sdot.outputs['Value'],smax.inputs[0])
-        spow=nt.nodes.new('ShaderNodeMath'); spow.operation='POWER'
-        spow.inputs[1].default_value=float(spec_exp)
-        nt.links.new(smax.outputs['Value'],spow.inputs[0])
-        rvar=nt.nodes.new('ShaderNodeMath'); rvar.operation='MULTIPLY_ADD'
-        rvar.inputs[1].default_value=-0.85; rvar.inputs[2].default_value=1.28
-        nt.links.new(noise.outputs['Fac'],rvar.inputs[0])
-        smul=nt.nodes.new('ShaderNodeMath'); smul.operation='MULTIPLY'
-        smul.inputs[1].default_value=spec_str
-        nt.links.new(spow.outputs['Value'],smul.inputs[0])
-        smul2=nt.nodes.new('ShaderNodeMath'); smul2.operation='MULTIPLY'
-        nt.links.new(smul.outputs['Value'],smul2.inputs[0])
-        nt.links.new(rvar.outputs['Value'],smul2.inputs[1])
-        addspec=nt.nodes.new('ShaderNodeMixRGB'); addspec.blend_type='ADD'
-        addspec.inputs['Color2'].default_value=(0.9,0.86,0.76,1)
-        nt.links.new(mix.outputs['Color'],addspec.inputs['Color1'])
-        nt.links.new(smul2.outputs['Value'],addspec.inputs['Fac'])
-        nt.links.new(addspec.outputs['Color'],em.inputs['Color'])
-    nt.links.new(em.outputs['Emission'],out.inputs['Surface'])
+        cfg=(5.0,0.4,0.65,0.03, 0.55,0.85,0.0,'object',0)
+    nscale,contrast,bstr,bdist,rlo,rhi,metal,space,wave=cfg
+    bsdf=nt.nodes.new('ShaderNodeBsdfPrincipled')
+    bsdf.inputs['Metallic'].default_value=metal
+    # koordinat
+    tc=nt.nodes.new('ShaderNodeTexCoord')
+    geo=nt.nodes.new('ShaderNodeNewGeometry')
+    src = geo.outputs['Position'] if space=='world' else tc.outputs['Object']
+    # 1) Procedural Noise -> variasi warna dasar (gelap <-> terang)
+    noise=nt.nodes.new('ShaderNodeTexNoise')
+    noise.inputs['Scale'].default_value=nscale
+    noise.inputs['Detail'].default_value=5.0
+    noise.inputs['Roughness'].default_value=0.82
+    nt.links.new(src,noise.inputs['Vector'])
+    dark=tuple(min(1.0,c*(1.0-contrast)*bright) for c in color)
+    light=tuple(min(1.0,c*(1.0+contrast*0.75)*bright+contrast*0.03) for c in color)
+    mixc=nt.nodes.new('ShaderNodeMixRGB')
+    mixc.inputs['Color1'].default_value=(*dark,1)
+    mixc.inputs['Color2'].default_value=(*light,1)
+    nt.links.new(noise.outputs['Fac'],mixc.inputs['Fac'])
+    # bintik halus lapis kedua (pasir/kerikil/bata makin terbaca)
+    noise2=nt.nodes.new('ShaderNodeTexNoise')
+    noise2.inputs['Scale'].default_value=nscale*4.5
+    noise2.inputs['Detail'].default_value=3.0
+    nt.links.new(src,noise2.inputs['Vector'])
+    speck=nt.nodes.new('ShaderNodeMixRGB'); speck.blend_type='MULTIPLY'
+    speck.inputs['Fac'].default_value=0.42
+    nt.links.new(mixc.outputs['Color'],speck.inputs['Color1'])
+    nt.links.new(noise2.outputs['Color'],speck.inputs['Color2'])
+    # 4) Ambient Occlusion asli: celah, sudut dalam, bawah kaki/objek gelap
+    ao=nt.nodes.new('ShaderNodeAmbientOcclusion')
+    ao.samples=4; ao.inputs['Distance'].default_value=0.5
+    nt.links.new(speck.outputs['Color'],ao.inputs['Color'])
+    nt.links.new(ao.outputs['Color'],bsdf.inputs['Base Color'])
+    # 3) Roughness Map asli: noise dipetakan ke rentang roughness kategori
+    rmap=nt.nodes.new('ShaderNodeMapRange')
+    rmap.inputs['From Min'].default_value=0.15; rmap.inputs['From Max'].default_value=0.85
+    rmap.inputs['To Min'].default_value=rlo; rmap.inputs['To Max'].default_value=rhi
+    nt.links.new(noise.outputs['Fac'],rmap.inputs['Value'])
+    nt.links.new(rmap.outputs['Result'],bsdf.inputs['Roughness'])
+    # 2) Bump Mapping asli: noise halus (+ wave anyaman untuk kain/kayu)
+    if wave:
+        wv=nt.nodes.new('ShaderNodeTexWave')
+        wv.wave_type='BANDS'; wv.bands_direction='DIAGONAL'
+        wv.inputs['Scale'].default_value=15.0
+        wv.inputs['Distortion'].default_value=2.5
+        wv.inputs['Detail'].default_value=3.0
+        nt.links.new(src,wv.inputs['Vector'])
+        bmix=nt.nodes.new('ShaderNodeMixRGB'); bmix.inputs['Fac'].default_value=0.62
+        nt.links.new(wv.outputs['Color'],bmix.inputs['Color1'])
+        nt.links.new(noise2.outputs['Color'],bmix.inputs['Color2'])
+        bump_src=bmix.outputs['Color']
+    else:
+        bump_src=noise2.outputs['Fac']
+    bump=nt.nodes.new('ShaderNodeBump')
+    bump.inputs['Strength'].default_value=bstr
+    bump.inputs['Distance'].default_value=bdist
+    nt.links.new(bump_src,bump.inputs['Height'])
+    nt.links.new(bump.outputs['Normal'],bsdf.inputs['Normal'])
+    if nm=='dirshadow':
+        bsdf.inputs['Alpha'].default_value=0.22
+        bsdf.inputs['Roughness'].default_value=1.0
+        try: m.surface_render_method='BLENDED'
+        except Exception: pass
+    if 'water' in nm:
+        bsdf.inputs['Alpha'].default_value=0.92
+    nt.links.new(bsdf.outputs['BSDF'],out.inputs['Surface'])
     MATS[key]=m; return m
 def outline_mat():
     if 'OUTLINE' in MATS: return MATS['OUTLINE']
@@ -245,13 +254,15 @@ def cyl(name,loc,r,h,m,parent=None,rot=(0,0,0),outline=0): return obj(CYL,name,l
 def cone(name,loc,r,h,m,parent=None,rot=(0,0,0),outline=0): return obj(CONE,name,loc,(r,r,h),m,parent,rot,outline)
 
 # ===== PALET KOTA HIDUP SIANG =====
-ROAD=mat('road',(0.055,0.055,0.06)); BLACK=mat('black',(0.02,0.02,0.02),flat=True)
+ROAD=mat('road',(0.055,0.055,0.06)); BLACK=mat('black',(0.03,0.03,0.035))
 WHITE=mat('white',(0.96,0.96,0.94)); CONC=mat('conc',(0.62,0.63,0.65)); DCONC=mat('dconc',(0.42,0.43,0.45))
 GRASS=mat('deadgrass',(0.16,0.48,0.16)); LEAF=mat('bush',(0.13,0.5,0.18)); LEAF2=mat('vine',(0.2,0.62,0.22))
 BARK=mat('bark',(0.38,0.26,0.16)); GLASS=mat('carglass',(0.35,0.62,0.82),1.05)
-SHADOW=mat('dirshadow',(0.03,0.05,0.05),flat=True)
+SHADOW=mat('dirshadow',(0.02,0.03,0.03))
 def dir_shadow(x,y,sx,sy,z=0.035,parent=None):
-    return sph('dirshadow',(x,y,z),(sx,sy,0.02),SHADOW,parent,outline=0,rot=(0,0,-0.57))
+    o=sph('dirshadow',(x,y,z),(sx,sy,0.02),SHADOW,parent,outline=0,rot=(0,0,-0.57))
+    o.hide_render=True  # bayangan asli dari Sun, cakram palsu tidak dipakai
+    return o
 # tanah rumput, area parkir aspal hitam, trotoar, jalan depan
 box('ground',(0,6,-0.08),(60,60,0.12),GRASS)
 box('parking',(0,8.5,0.01),(17,11,0.05),ROAD)
@@ -568,6 +579,17 @@ grp('alat',box('cangkulhead',(-2.55,2.15,0.16),(0.34,0.07,0.3),mat('pole',(0.5,0
 grp('alat',cyl('ember',(-2.6,5.6,0.3),0.34,0.6,mat('ember',(0.15,0.5,0.9))))
 grp('alat',box('gerobak',(3.9,6.3,0.55),(1.25,0.8,0.42),mat('gerobak',(0.2,0.6,0.3)),rot=(0,0,math.radians(-18))))
 grp('alat',cyl('rodagerobak',(3.55,5.85,0.28),0.28,0.1,BLACK,rot=(0,math.radians(90),0)))
+# keran krom (logam kinclong, Roughness Map rendah) + ember di bawahnya
+KERAN=mat('keranpole',(0.85,0.88,0.92))
+cyl('keranbody',(-3.35,8.62,1.12),0.055,0.42,KERAN,rot=(math.radians(90),0,0))
+cyl('kerannozzle',(-3.35,8.42,0.98),0.045,0.3,KERAN)
+box('keranhandle',(-3.35,8.66,1.34),(0.34,0.07,0.07),mat('keranred',(0.8,0.15,0.12)))
+cyl('keranstem',(-3.35,8.66,1.24),0.04,0.16,KERAN)
+cyl('emberkeran',(-3.35,8.35,0.32),0.3,0.55,mat('ember',(0.15,0.5,0.9)))
+# tikar anyaman di teras (Bump Mapping wave terbaca, kain kusam)
+box('tikar',(2.3,7.85,0.31),(2.3,1.45,0.045),mat('tikartop',(0.82,0.66,0.38)))
+box('tikarband',(2.3,7.85,0.34),(2.3,0.22,0.02),mat('tikarbandtop',(0.65,0.25,0.18)))
+
 # ===== GALIAN / SEPTIC TANK =====
 PX,PY=0.0,4.2; PW,PD=3.6,2.8
 # dinding tanah lubang + dasar
@@ -672,15 +694,6 @@ try:
         if o.parent is None and o is not veloz: o.parent=veloz
         if o.type=='MESH':
             o.scale=(2.2,2.2,2.2); o.location=(0,0,0.84)
-            for slot in o.material_slots:
-                m=slot.material
-                if m and m.use_nodes:
-                    nt=m.node_tree; tex=[n for n in nt.nodes if n.type=='TEX_IMAGE']
-                    out=[n for n in nt.nodes if n.type=='OUTPUT_MATERIAL']
-                    if tex and out:
-                        em=nt.nodes.new('ShaderNodeEmission'); em.inputs['Strength'].default_value=1.15
-                        nt.links.new(tex[0].outputs['Color'],em.inputs['Color'])
-                        nt.links.new(em.outputs['Emission'],out[0].inputs['Surface'])
     dir_shadow(0.55,0.75,1.35,2.6,z=0.06,parent=veloz)
 except Exception as e:
     print('VELOZ SKIP',e)
@@ -691,18 +704,6 @@ try:
     for o in [o for o in bpy.data.objects if o not in _b]:
         if o.parent is None and o is not beat:
             o.parent=beat; o.scale=(0.95,0.95,0.95); o.rotation_euler=(0,0,math.radians(90)); o.location=(0,0,0)
-        if o.type=='MESH':
-            for slot in o.material_slots:
-                m=slot.material
-                if m and m.use_nodes:
-                    nt=m.node_tree; bsdf=[n for n in nt.nodes if n.type=='BSDF_PRINCIPLED']
-                    out=[n for n in nt.nodes if n.type=='OUTPUT_MATERIAL']
-                    if bsdf and out:
-                        em=nt.nodes.new('ShaderNodeEmission'); em.inputs['Strength'].default_value=1.12
-                        bc=bsdf[0].inputs['Base Color']
-                        if bc.links: nt.links.new(bc.links[0].from_socket,em.inputs['Color'])
-                        else: em.inputs['Color'].default_value=bc.default_value
-                        nt.links.new(em.outputs['Emission'],out[0].inputs['Surface'])
     dir_shadow(0.4,0.55,0.55,1.15,z=0.06,parent=beat)
 except Exception as e:
     print('BEAT SKIP',e)
